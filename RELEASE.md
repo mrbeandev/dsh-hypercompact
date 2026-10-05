@@ -1,10 +1,10 @@
 # Release checklist
 
-`dsh-hypercompact` `0.2.2` is published. Unpublished `0.2.3` makes
-`create-preset.mjs` remove stale `preset-<id>` rows from the profile patch that
-hid the preset on DSH 0.1.7+. `0.2.2` added verified
-DeepSeek Harness `0.2.0-rc.2` compatibility and preserves its durable image
-omissions when Hypercompact re-prices or rewrites tool results.
+`dsh-hypercompact` `0.2.3` is published. Unpublished `0.2.4` makes `recall`
+and `recall_search` accept the placeholder arguments some models send for every
+optional parameter (`result: 0`, `range: ""`, `head: 0`, …), which made 80 % of
+their `recall` calls fail with "pass exactly one of seq, result, or range". It
+also adds DSH `0.2.1-alpha.1` to the tested versions.
 
 The repository is `https://github.com/mrbeandev/dsh-hypercompact`. The package
 is MIT-licensed. `prepublishOnly` runs `npm run verify`: both test passes and

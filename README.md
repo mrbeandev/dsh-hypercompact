@@ -25,11 +25,12 @@ compacted tool output exactly with the `recall` tool.
 
 ## Supported DSH versions
 
-**dsh-hypercompact `0.2.3` works with DSH `0.1.5-rc.2` through `0.2.x` (not
+**dsh-hypercompact `0.2.4` works with DSH `0.1.5-rc.2` through `0.2.x` (not
 `0.3.0` or later).** Check your installed Harness with `dsh --version`.
 
-| DSH version | npm tag checked 2026-09-30 | Verified with dsh-hypercompact `0.2.2`+ | Preset created by `create-preset.mjs` |
+| DSH version | npm tag checked 2026-10-05 | Verified with dsh-hypercompact `0.2.4` | Preset created by `create-preset.mjs` |
 |---|---|---|---|
+| `0.2.1-alpha.1` | `alpha` | ✅ Tested | preset bundle, installed with `dsh plugin add` |
 | `0.2.0-rc.2` | `latest` / `next` | ✅ Tested, including durable image-offload projections | preset bundle, installed with `dsh plugin add` |
 | `0.2.0-rc.1` | — | ✅ Tested | preset bundle, installed with `dsh plugin add` |
 | `0.1.7-rc.2` | — | ✅ Tested | preset bundle, installed with `dsh plugin add` |
@@ -41,9 +42,10 @@ compacted tool output exactly with the `recall` tool.
 
 **Which dsh-hypercompact version do I need?**
 
-| dsh-hypercompact | Harness range allowed by its version gate | Latest Harness image-offload behavior |
+| dsh-hypercompact | Harness range allowed by its version gate | What changed |
 |---|---|---|
-| `0.2.3` (recommended) | `>=0.1.5-rc.2 <0.3.0`; tested on the five versions above | Same engine as 0.2.2; `create-preset.mjs` also repairs stale preset rows that hid the preset |
+| `0.2.4` (recommended) | `>=0.1.5-rc.2 <0.3.0`; tested on the six versions above | `recall` accepts the placeholder arguments some models send (`result: 0`, `range: ""`, …) |
+| `0.2.3` | `>=0.1.5-rc.2 <0.3.0` | `create-preset.mjs` repairs stale preset rows that hid the preset |
 | `0.2.2` | `>=0.1.5-rc.2 <0.3.0` | Handles DSH 0.2 content-only image offload |
 | `0.2.0`–`0.2.1` | `>=0.1.5-rc.2 <0.3.0` | Older image handling; update for the DSH 0.2.0-rc.2 image-offload fix |
 | `0.1.0` | `>=0.1.5-rc.2 <0.2.0` | **Refuses to load on DSH 0.2** |
@@ -515,6 +517,15 @@ recall_search({ query: "csv", kind: "user" })                  only what the hum
 recall_search({ query: "fail", kind: "error", since: 5000 })   failed tool results after seq 5000
 recall_search({ query: "fetch\\(.*timeout", regex: true })
 ```
+
+Set one of `seq`, `result`, or `range`. Some models fill every parameter
+instead of omitting the unused ones (`{ seq: 1234, result: 0, range: "", grep:
+"", head: 0 }`); `recall` treats `null`, `""`, negative numbers, and a `0` that
+cannot be meant (`result`, `head`, `tail`, `offset`) as unset. If several real
+selectors are set, it tries `result`, then `seq`, then `range`, falls back to
+the next when one finds nothing, and says at the top of its output which one it
+used. `recall_search` ignores the same placeholders in `kind`, `since`, and
+`until`.
 
 `kind` is one of `user`, `assistant`, `tool`, `result`, `error`, `checkpoint`,
 `context`. Recall reads the log, not the live context, so it also finds anything

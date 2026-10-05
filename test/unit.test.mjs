@@ -208,7 +208,7 @@ test('recall: pagination returns everything across pages', () => {
 test('recall: input validation', () => {
   const session = fakeSession(buildEvents({ turns: 1 }));
   assert.throws(() => recall(session, {}, { maxChars: 10 }), RecallError);
-  assert.throws(() => recall(session, { seq: 1, result: 2 }, { maxChars: 10 }), /exactly one/);
+  assert.throws(() => recall(session, { seq: '', result: 0, range: '' }, { maxChars: 10 }), /pass one of seq/);
   assert.throws(() => recall(session, { seq: 99999 }, { maxChars: 10 }), /does not exist/);
   assert.throws(() => recall(session, { range: '1-999' }, { maxChars: 10 }), /wider than/);
   const turnStart = [...Array(session.seq).keys()].find((seq) => session.eventAt(seq).type === 'turn/start');
@@ -633,6 +633,7 @@ test('version policy: tested, compatible, and unsupported releases', () => {
   assert.equal(classifyVersion('0.1.5-rc.1'), 'unsupported');
   assert.equal(classifyVersion('0.2.0-rc.1'), 'tested');
   assert.equal(classifyVersion('0.2.0-rc.2'), 'tested');
+  assert.equal(classifyVersion('0.2.1-alpha.1'), 'tested');
   assert.equal(classifyVersion('0.2.0'), 'compatible');
   assert.equal(classifyVersion('0.2.5'), 'compatible');
   assert.equal(classifyVersion('0.3.0-alpha.1'), 'unsupported');
@@ -680,4 +681,78 @@ test('create-preset: profile patch cleanup leaves unrelated patches untouched', 
   const onlyStale = '# Your patch layer.\n- id: preset-hypercompact\n  disabled: true\n';
   const cleaned = cleanProfilePatch(onlyStale, 'hypercompact');
   assert.equal(cleaned.text, '# Your patch layer.\n[]\n', 'an emptied patch is still a YAML list');
+});
+
+// ── recall: arguments as models actually send them ─────────────────────────
+
+import { normalizeRecallRequest } from '../lib/recall.mjs';
+import { recallCallLabel } from '../lib/tools.mjs';
+
+test('recall: placeholder arguments (every key filled) resolve to the one real selector', () => {
+  // Shapes observed from models that fill every optional parameter.
+  const cases = [
+    [{ seq: 412, result: 0, range: '', grep: '', context: 0, head: 4000, tail: 0, offset: 0 }, { seq: 412, head: 4000 }],
+    [{ seq: 412, result: -1, range: '', grep: '', context: 2, head: 4000, tail: 0, offset: 0 }, { seq: 412, head: 4000 }],
+    [{ seq: 412, result: 0, range: '', grep: 'ECONN', context: 3, head: 0, tail: 0, offset: 0 }, { seq: 412, grep: 'ECONN', context: 3 }],
+    [{ seq: 0, result: 0, range: '120-140', grep: '', head: 0, tail: 0, offset: 0 }, { range: '120-140' }],
+    [{ seq: 0, result: 77, range: '', grep: '', head: 0, tail: 0, offset: 0 }, { result: 77 }],
+    [{ seq: null, result: null, range: null, grep: null, offset: null, head: null }, null],
+    [{ seq: 0 }, { seq: 0 }], // seq 0 alone is a real entry
+    [{ seq: 5, offset: 60000 }, { seq: 5, offset: 60000 }],
+  ];
+  for (const [args, expected] of cases) {
+    if (expected === null) {
+      assert.throws(() => normalizeRecallRequest(args), /pass one of seq/, JSON.stringify(args));
+      continue;
+    }
+    const { request, alternates } = normalizeRecallRequest(args);
+    assert.deepEqual(request, expected, JSON.stringify(args));
+    assert.deepEqual(alternates, [], JSON.stringify(args));
+  }
+});
+
+test('recall: several real selectors are tried result, then seq, then range', () => {
+  const { request, alternates } = normalizeRecallRequest({ seq: 40, result: 41, range: '30-50' });
+  assert.deepEqual(request, { result: 41 });
+  assert.deepEqual(alternates, [{ seq: 40 }, { range: '30-50' }]);
+  assert.deepEqual(normalizeRecallRequest({ seq: 40, range: '30-50' }).request, { seq: 40 });
+  assert.deepEqual(normalizeRecallRequest({ seq: 77, result: 77 }).alternates, [{ seq: 77 }]);
+});
+
+test('recall: falls back to the next selector when one finds nothing, and says which it used', () => {
+  const session = fakeSession(buildEvents({ turns: 2, callsPerTurn: 1, resultChars: 50 }));
+  const seqs = [...Array(session.seq).keys()];
+  const resultSeq = seqs.find((seq) => session.eventAt(seq).type === 'tool/result');
+  const userSeq = seqs.find((seq) => session.eventAt(seq).type === 'user/message');
+  // seq == result on a user message (no tool output there): the entry itself.
+  const same = recall(session, { seq: userSeq, result: userSeq, range: '' }, { maxChars: 10_000 });
+  assert.deepEqual(same.seqs, [userSeq]);
+  assert.match(same.text, new RegExp(`^\\[recall: result=${userSeq} found nothing; used seq=${userSeq}\\]`));
+  // seq == result on a tool result: the tool output, with no note.
+  const duplicate = recall(session, { seq: resultSeq, result: resultSeq }, { maxChars: 10_000 });
+  assert.deepEqual(duplicate.seqs, [resultSeq]);
+  assert.ok(!duplicate.text.startsWith('[recall:'), 'no note for a duplicated selector');
+  // Nothing anywhere: the first selector's error.
+  assert.throws(() => recall(session, { seq: 99_999, result: 99_998 }, { maxChars: 10 }), /result 99998 does not exist/);
+});
+
+test('recall: an all-keys request returns the entry, and the note is visible to the model', () => {
+  const session = fakeSession(buildEvents({ turns: 2, callsPerTurn: 1, resultChars: 50 }));
+  const resultSeq = [...Array(session.seq).keys()].find((seq) => session.eventAt(seq).type === 'tool/result');
+  const filled = recall(session, { seq: resultSeq, result: 0, range: '', grep: '', context: 0, head: 0, tail: 0, offset: 0 }, { maxChars: 10_000 });
+  const plain = recall(session, { seq: resultSeq }, { maxChars: 10_000 });
+  assert.equal(filled.text, plain.text, 'placeholders change nothing');
+  const conflicting = recall(session, { seq: 1, result: resultSeq }, { maxChars: 10_000 });
+  assert.match(conflicting.text, /^\[recall: used result=\d+; ignored seq=1/);
+  assert.equal(conflicting.seqs[0], resultSeq);
+  assert.equal(recallCallLabel({ seq: resultSeq, result: 0, range: '', grep: '' }), `seq ${resultSeq}`);
+  assert.equal(recallCallLabel({ result: 9, grep: 'x' }), 'result 9 grep x');
+});
+
+test('search: placeholder filters are ignored instead of narrowing the search', () => {
+  const session = fakeSession(buildEvents({ turns: 3, callsPerTurn: 1, resultChars: 40 }));
+  const plain = search(session, { query: 'result-1-1' }, { maxHits: 5 });
+  const filled = search(session, { query: 'result-1-1', kind: '', since: 0, until: 0, regex: false }, { maxHits: 5 });
+  assert.equal(filled.total, plain.total);
+  assert.equal(search(session, { query: 'result-1-1', since: -1, until: -1 }, { maxHits: 5 }).total, plain.total);
 });
