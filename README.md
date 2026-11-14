@@ -25,12 +25,15 @@ compacted tool output exactly with the `recall` tool.
 
 ## Supported DSH versions
 
-**dsh-hypercompact `0.2.4` works with DSH `0.1.5-rc.2` through `0.2.x` (not
+**dsh-hypercompact `0.2.5` works with DSH `0.1.5-rc.2` through `0.2.x` (not
 `0.3.0` or later).** Check your installed Harness with `dsh --version`.
 
-| DSH version | npm tag checked 2026-10-05 | Verified with dsh-hypercompact `0.2.4` | Preset created by `create-preset.mjs` |
+| DSH version | npm tag checked 2026-11-14 | Verified with dsh-hypercompact `0.2.5` | Preset created by `create-preset.mjs` |
 |---|---|---|---|
-| `0.2.1-alpha.1` | `alpha` | ✅ Tested | preset bundle, installed with `dsh plugin add` |
+| `0.2.2-rc.3` | `next` | ✅ Tested, including code mode | preset bundle, installed with `dsh plugin add` |
+| `0.2.2-rc.1` | `latest` | ✅ Tested, including code mode | preset bundle, installed with `dsh plugin add` |
+| `0.2.2-alpha.3` | `alpha` | ✅ Tested, including code mode | preset bundle, installed with `dsh plugin add` |
+| `0.2.1-alpha.1` | — | ✅ Tested | preset bundle, installed with `dsh plugin add` |
 | `0.2.0-rc.2` | `latest` / `next` | ✅ Tested, including durable image-offload projections | preset bundle, installed with `dsh plugin add` |
 | `0.2.0-rc.1` | — | ✅ Tested | preset bundle, installed with `dsh plugin add` |
 | `0.1.7-rc.2` | — | ✅ Tested | preset bundle, installed with `dsh plugin add` |
@@ -44,7 +47,8 @@ compacted tool output exactly with the `recall` tool.
 
 | dsh-hypercompact | Harness range allowed by its version gate | What changed |
 |---|---|---|
-| `0.2.4` (recommended) | `>=0.1.5-rc.2 <0.3.0`; tested on the six versions above | `recall` accepts the placeholder arguments some models send (`result: 0`, `range: ""`, …) |
+| `0.2.5` (recommended) | `>=0.1.5-rc.2 <0.3.0`; tested on the nine versions above | Generated presets mount DSH's code-mode executor (`run_code`); version gate now enforced at install time via `engines.dsh` |
+| `0.2.4` | `>=0.1.5-rc.2 <0.3.0` | `recall` accepts the placeholder arguments some models send (`result: 0`, `range: ""`, …) |
 | `0.2.3` | `>=0.1.5-rc.2 <0.3.0` | `create-preset.mjs` repairs stale preset rows that hid the preset |
 | `0.2.2` | `>=0.1.5-rc.2 <0.3.0` | Handles DSH 0.2 content-only image offload |
 | `0.2.0`–`0.2.1` | `>=0.1.5-rc.2 <0.3.0` | Older image handling; update for the DSH 0.2.0-rc.2 image-offload fix |
@@ -109,6 +113,21 @@ your DSH version and does the right thing for it:
 
 Not sure which DSH you have? Run `dsh --version`.
 
+On DSH 0.2.2 and later the preset also mounts DSH's own **code-mode executor**
+(the same row its built-in `ptc` preset uses), so tools run through `run_code`
+programs: intermediate tool results stay out of the conversation, and only the
+`run_code` schema plus a generated SDK replace the per-tool schemas in every
+request. That is the same token direction as this plugin — smaller requests,
+less compaction pressure — and the two work together. Your `recall` /
+`recall_search` tools keep working (the model calls `tools.recall(...)` inside
+a program). Pass `--no-ptc` to keep plain tool calls instead:
+
+```sh
+node ~/.dsh/profiles/web/node_modules/dsh-hypercompact/scripts/create-preset.mjs --no-ptc --force
+```
+
+On DSH 0.1.5–0.2.1 the preset is identical to before (those releases ship no
+code-mode executor).
 - **Windows:** `node %USERPROFILE%\.dsh\profiles\web\node_modules\dsh-hypercompact\scripts\create-preset.mjs`
 - **Custom `DSH_HOME`:** use that directory instead of `~/.dsh`.
 - **Local checkout:** `node /path/to/dsh-hypercompact/scripts/create-preset.mjs`
@@ -558,7 +577,8 @@ message content. They are what you need to answer "why did it forget X".
 - DeepSeek Harness `0.1.5-rc.2` up to (not including) `0.3.0`. See
   [Supported DSH versions](#supported-dsh-versions) for the tested versions and
   what happens outside the range.
-- Node.js `^22.19.0` or `>=24.0.0` (whatever your DSH runs on).
+- Node.js `^22.19.0` or `>=24.0.0` (whatever your DSH runs on). DSH `0.2.1-rc.2`
+  and newer themselves require Node `>=24.9`.
 - Any profile with an agent-preset roster (the web profile). The headless
   profile has no preset roster; see [Add it to a preset by hand](#add-it-to-a-preset-by-hand).
 

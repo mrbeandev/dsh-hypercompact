@@ -1,10 +1,11 @@
 # Release checklist
 
-`dsh-hypercompact` `0.2.3` is published. Unpublished `0.2.4` makes `recall`
-and `recall_search` accept the placeholder arguments some models send for every
-optional parameter (`result: 0`, `range: ""`, `head: 0`, …), which made 80 % of
-their `recall` calls fail with "pass exactly one of seq, result, or range". It
-also adds DSH `0.2.1-alpha.1` to the tested versions.
+`dsh-hypercompact` `0.2.4` is published. Unpublished `0.2.5` mounts DSH's
+code-mode executor (`tool-executor-ptc`) in the generated preset on DSH 0.2.2+,
+verbatim from dsh's own `ptc` preset (`--no-ptc` opts out), declares
+`engines.dsh` so the plugin-manager compatibility check enforces the supported
+DSH range at install time (upgrade guide v0.2.1-alpha.3), and adds dsh
+`0.2.2-alpha.3`, `0.2.2-rc.1` and `0.2.2-rc.3` to the tested versions.
 
 The repository is `https://github.com/mrbeandev/dsh-hypercompact`. The package
 is MIT-licensed. `prepublishOnly` runs `npm run verify`: both test passes and

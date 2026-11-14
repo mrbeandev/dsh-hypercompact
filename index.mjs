@@ -32,10 +32,10 @@ export const inject = ['tokenMeter', 'sessions'];
 /**
  * dsh versions this plugin was tested against (unit, real-harness engine and
  * mount tests, plus a preset mount in a real boot). Both tool-result formats
- * are covered: 0.1.5 (wrapped `tool-result` blocks) and 0.1.7 (tool-role
+ * are covered: 0.1.5 (wrapped `tool-result` blocks) and 0.1.7+ (tool-role
  * messages).
  */
-export const TESTED_DSH_VERSIONS = Object.freeze(['0.1.5-rc.2', '0.1.5-rc.3', '0.1.7-rc.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.1']);
+export const TESTED_DSH_VERSIONS = Object.freeze(['0.1.5-rc.2', '0.1.5-rc.3', '0.1.7-rc.2', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.1', '0.2.2-alpha.3', '0.2.2-rc.1', '0.2.2-rc.3']);
 
 /**
  * Versions accepted without `allowUntestedHarness`: from the first release
